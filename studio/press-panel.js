@@ -3,8 +3,15 @@ import { contourFile, ticketText } from '../press/traveller.js';
 import { MachinePanel } from './machine-panel.js';
 import { action, button, dataGrid, details, download, field, format, group, line, tag } from './widgets.js';
 
-function ticketTitle(entry) {
-  return '#' + entry.number + '  /  ' + entry.title + '  /  r' + entry.revision;
+export function ticketTitle(entry) {
+  // Paint receives CutQueue.snapshot() rows, where scope is the discriminator
+  // string ('plate' | 'stack') and the plate id lives in entry.plate; raw
+  // queue entries carry the { kind, layerId } scope object. Accept both.
+  const plateScope = entry.scope?.kind === 'plate'
+    ? entry.scope.layerId
+    : entry.scope === 'plate' ? entry.plate : null;
+  const scope = plateScope ? '  /  RUSH · ' + plateScope : '';
+  return '#' + entry.number + '  /  ' + entry.title + '  /  r' + entry.revision + scope;
 }
 
 export class PressPanel {

@@ -29,6 +29,15 @@ export class PlatesPanel {
     this.sample.lastElementChild.disabled = true;
     this.stock = tag('p', '', 'secondary');
     this.layerList = tag('div', undefined, 'plates');
+    this.rush = button('Rush selected plate', this.guard(() => this.rushSelected()), 'rush');
+    this.rush.id = 'rush-plate';
+    this.rush.title = 'Insert a rush order for the selected plate: the next free station traces it first; running plates continue';
+    this.rushStatus = tag('p', 'Select a plate, then insert a rush order.', 'secondary');
+    this.rushStatus.id = 'rush-status';
+    this.rushProgress = tag('progress');
+    this.rushProgress.id = 'rush-trace-progress';
+    this.rushProgress.setAttribute('aria-label', 'Rush plate paths traced');
+    this.rushProgress.hidden = true;
     this.history = tag('p', '', 'secondary');
     this.undo = button('Undo', this.guard(() => desk.undo()));
     this.redo = button('Redo', this.guard(() => desk.redo()));
@@ -64,7 +73,7 @@ export class PlatesPanel {
     this.root.append(
       group('Stock', field('Drawing sample', this.sample), this.stock, line(this.undo, this.redo), this.history,
         this.files.root),
-      group('Plates', this.layerList),
+      group('Plates', this.layerList, line(this.rush), this.rushStatus, this.rushProgress),
       group(
         'Registration', this.layerName, this.layerInfo,
         field('Nudge step (mm)', this.move),
@@ -131,6 +140,9 @@ export class PlatesPanel {
       const chip = tag('span', undefined, 'swatch');
       chip.style.backgroundColor = layer.ink;
       item.prepend(chip);
+      const rushMark = tag('span', '', 'rush-mark');
+      rushMark.dataset.rushMark = layer.id;
+      item.append(rushMark);
       item.append(tag('small', layer.visible ? String(layer.strokes.length) : 'Hidden'));
       return item;
     });
@@ -154,5 +166,73 @@ export class PlatesPanel {
       ['Right', format(bounds.right, 2)],
       ['Bottom', format(bounds.bottom, 2)],
     ]));
+    this.paintRush();
+  }
+
+  async rushSelected() {
+    await this.session.rushSelected();
+    this.paintRush();
+  }
+
+  paintRush() {
+    const rush = this.session.rush;
+    const { desk, quality } = this.session;
+    if (!rush) {
+      this.rushStatus.textContent = 'Select a plate, then insert a rush order.';
+      this.rushProgress.hidden = true;
+    } else {
+      const current = rush.layerId === desk.selected &&
+        rush.drawingId === desk.document.id &&
+        rush.revision === desk.revision && rush.quality === quality;
+      const head = 'Rush ' + rush.layerId + ' · r' + rush.revision + ' · ' + rush.quality;
+      let text;
+      switch (rush.status) {
+        case 'queued':
+          text = head + ': queued — the next free station takes it first';
+          break;
+        case 'running':
+          text = head + ': tracing ' + rush.progress.done + ' / ' + rush.progress.total + ' paths';
+          break;
+        case 'done':
+          text = current
+            ? head + ': passed cut checks — use “Issue cutting ticket” for this plate only'
+            : head + ': result no longer matches the current selection or revision';
+          break;
+        case 'superseded':
+          text = head + ': drawing changed while waiting — insert the plate again';
+          break;
+        case 'stale':
+          text = head + ': delivered for an older revision — insert the plate again';
+          break;
+        case 'cancelled':
+          text = head + ': rush order cancelled';
+          break;
+        case 'failed':
+          text = head + ': failed' + (rush.error ? ': ' + rush.error.message : '');
+          break;
+        default:
+          text = head;
+      }
+      this.rushStatus.textContent = text;
+      this.rushProgress.hidden = rush.status !== 'running';
+      if (!this.rushProgress.hidden) {
+        this.rushProgress.max = rush.progress.total || 1;
+        this.rushProgress.value = rush.progress.done;
+      }
+    }
+    for (const item of this.layerList.querySelectorAll('[data-plate-id]')) {
+      const id = item.dataset.plateId;
+      const mark = item.querySelector('[data-rush-mark]');
+      const active = Boolean(rush && rush.layerId === id);
+      item.dataset.rushState = active ? rush.status : '';
+      if (mark) {
+        mark.dataset.state = active ? rush.status : '';
+        mark.textContent = !active ? ''
+          : rush.status === 'done' ? 'RUSH ✓'
+            : rush.status === 'running' ? 'RUSH…'
+              : rush.status === 'queued' ? 'RUSH'
+                : rush.status === 'failed' ? 'RUSH !' : '';
+      }
+    }
   }
 }

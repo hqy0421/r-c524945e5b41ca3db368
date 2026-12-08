@@ -123,7 +123,9 @@ try {
   await page.locator('#lane').selectOption('worker');
   const cancelledInFlight = await page.evaluate(() => {
     const cancel = document.getElementById('cancel-trace');
-    const progress = document.querySelector('progress');
+    // Scope to the whole-proof trace bar: the rush panel also renders a
+    // <progress> (#rush-trace-progress) earlier in DOM order.
+    const progress = document.getElementById('trace-progress');
     return new Promise(resolve => {
       const watch = new MutationObserver(() => {
         if (progress.hidden || progress.value <= 0 || progress.value >= progress.max || cancel.disabled) return;

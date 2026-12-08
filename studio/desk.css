@@ -60,6 +60,15 @@ button.primary:hover:not(:disabled) { background: #366b5e; }
 .plate { display: flex; text-align: left; align-items: center; gap: 7px; width: 100%; }
 .plate small { margin-left: auto; color: var(--muted); white-space: nowrap; }
 .plate[aria-pressed="true"] { background: #e5eee4; border-color: #52806b; font-weight: 650; }
+.plate[data-rush-state="queued"],
+.plate[data-rush-state="running"] { border-color: #c07a3d; background: #f7ece0; }
+.plate[data-rush-state="done"] { border-color: #52806b; }
+.rush-mark { flex: 0 0 auto; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; color: #a86549; white-space: nowrap; }
+.rush-mark[data-state="done"] { color: #2f6b4f; }
+button.rush:not(:disabled) { border-color: #c07a3d; color: #8a4a26; background: #fbf0e4; font-weight: 650; }
+button.rush:hover:not(:disabled) { background: #f5e2cd; border-color: #a86549; }
+#rush-status { min-height: 2.2em; }
+#rush-trace-progress { margin: 2px 0 6px; }
 .plates, .tickets { display: grid; gap: 4px; }
 .swatch { flex: 0 0 auto; width: 0.8rem; height: 0.8rem; border-radius: 50%; }
 details { border-top: 1px solid var(--edge); padding-top: 7px; margin: 8px 0 0; }

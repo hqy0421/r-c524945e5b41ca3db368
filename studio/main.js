@@ -44,10 +44,12 @@ export function mountStudio(root) {
       title.textContent = session.desk.document.title;
       sheetLabel.textContent = session.desk.document.width + ' × ' + session.desk.document.height + ' mm';
     }
-    if (topic === 'revision' || topic === 'selection' || topic === 'initial') {
+    if (topic === 'revision' || topic === 'selection' || topic === 'initial' || topic === 'rush') {
       plates.paint();
     }
-    if (['start', 'finish', 'revision', 'cancel', 'grade', 'initial', 'ticket', 'machine'].includes(topic)) {
+    if (topic === 'rush-progress') plates.paintRush();
+    if (['start', 'finish', 'revision', 'cancel', 'grade', 'initial', 'ticket', 'machine',
+      'selection', 'rush'].includes(topic)) {
       press.paint();
     }
     if (topic !== 'progress' && topic !== 'mode') board.invalidate();

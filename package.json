@@ -10,7 +10,8 @@
     "start": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/browser.mjs",
+    "test:rush-browser": "node tests/rush-browser.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

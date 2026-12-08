@@ -37,8 +37,8 @@ export class CutQueue {
     this.selected = null;
   }
 
-  decision(proof, desk, quality) {
-    const gate = releaseDecision(proof, desk, quality);
+  decision(proof, desk, quality, options = {}) {
+    const gate = releaseDecision(proof, desk, quality, options);
     if (!gate.ok) return gate;
     if (this.entries.some(entry => entry.program.runId === proof.runId)) {
       return { ok: false, reason: 'This tracing already has a cutting ticket' };
@@ -49,8 +49,8 @@ export class CutQueue {
     return gate;
   }
 
-  issue(proof, desk, quality, settings) {
-    const gate = this.decision(proof, desk, quality);
+  issue(proof, desk, quality, settings, options = {}) {
+    const gate = this.decision(proof, desk, quality, options);
     if (!gate.ok) throw new Error(gate.reason);
     const program = prepareProgram(proof, settings);
     const entry = {
@@ -58,6 +58,7 @@ export class CutQueue {
       program,
       elapsed: 0,
       state: 'waiting',
+      scope: options.layerId ? { kind: 'plate', layerId: options.layerId } : { kind: 'stack' },
     };
     this.entries.push(entry);
     this.selected = entry.number;
@@ -93,7 +94,7 @@ export class CutQueue {
   }
 
   snapshot() {
-    return this.entries.map(({ number, state, elapsed, program }) => ({
+    return this.entries.map(({ number, state, elapsed, program, scope }) => ({
       number,
       state,
       elapsed,
@@ -101,6 +102,8 @@ export class CutQueue {
       revision: program.revision,
       seconds: program.seconds,
       plates: program.byPlate.length,
+      scope: scope?.kind ?? 'stack',
+      plate: scope?.kind === 'plate' ? scope.layerId : null,
       length: program.cut,
     }));
   }

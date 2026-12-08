@@ -27,18 +27,28 @@ export class StationPool {
   status() {
     return {
       queued: this.waiting.map(entry => entry.job.id),
+      priorityQueued: this.waiting.filter(entry => entry.priority).map(entry => entry.job.id),
       slots: this.slots.map(slot => ({
         number: slot.index + 1,
         occupied: slot.active?.job.id ?? null,
+        occupiedPriority: Boolean(slot.active?.priority),
         completed: slot.completed,
         started: Boolean(slot.worker),
       })),
     };
   }
 
-  submit(job, getPacket, signal, progress) {
+  // Rush insertions (插单) jump ahead of the ordinary whole-proof queue when
+  // the next station becomes free. They never preempt a job already running.
+  submitPriority(job, getPacket, signal, progress) {
+    return this.submit(job, getPacket, signal, progress, { priority: true });
+  }
+
+  submit(job, getPacket, signal, progress, options = {}) {
     checkSignal(signal);
     if (this.closed) throw new Error('Stations are closed');
+    const priority = options === true || options?.priority === true;
+    const onDispatch = typeof options === 'object' ? options.onDispatch : null;
     return new Promise((resolve, reject) => {
       const entry = {
         job,
@@ -50,6 +60,8 @@ export class StationPool {
         queuedAt: performance.now(),
         slot: null,
         detached: false,
+        priority,
+        onDispatch,
       };
       entry.abort = () => {
         if (entry.slot) {
@@ -60,7 +72,14 @@ export class StationPool {
         }
       };
       signal.addEventListener('abort', entry.abort, { once: true });
-      this.waiting.push(entry);
+      if (priority) {
+        // Keep rush orders FIFO among themselves, but ahead of every normal job.
+        const firstNormal = this.waiting.findIndex(other => !other.priority);
+        if (firstNormal === -1) this.waiting.push(entry);
+        else this.waiting.splice(firstNormal, 0, entry);
+      } else {
+        this.waiting.push(entry);
+      }
       this.dispatch();
     });
   }
@@ -112,6 +131,7 @@ export class StationPool {
         entry.sentAt = performance.now();
         slot.worker.postMessage({ kind: 'work', job: entry.job, packet }, buffers);
         entry.detached = buffers.every(buffer => buffer.byteLength === 0);
+        entry.onDispatch?.(entry, slot);
       } catch (error) {
         this.breakSlot(slot, error);
       }

@@ -67,6 +67,7 @@ export class RunPanel {
     this.parityRecord = null;
     this.traceState = tag('p', '', 'secondary');
     this.traceProgress = tag('progress');
+    this.traceProgress.id = 'trace-progress';
     this.traceProgress.setAttribute('aria-label', 'Paths traced');
     this.compare = button('Trace both lanes', this.guard(() => this.traceBoth()));
     this.sequence = null;
@@ -239,7 +240,7 @@ export class RunPanel {
 
   paint(topic) {
     this.paintStatus();
-    if (topic === 'progress') return;
+    if (topic === 'progress' || topic === 'rush-progress') return;
     this.paintLatest();
     this.paintComparison();
     this.paintParity();

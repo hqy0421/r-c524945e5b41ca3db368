@@ -2,17 +2,30 @@ import { currentProof } from '../proof/assembly.js';
 import { SAMPLE_SIZE } from '../geometry/packet.js';
 import { validateMachine } from './machine.js';
 
-export function releaseDecision(proof, desk, quality) {
+export function releaseDecision(proof, desk, quality, options = {}) {
   if (!currentProof(proof, desk, quality)) {
     return { ok: false, reason: 'Trace the current drawing at the selected grade' };
   }
   if (quality === 'draft') {
     return { ok: false, reason: 'Use press or loupe grade for a cutting run' };
   }
-  const required = desk.document.layers.filter(layer => layer.visible);
-  if (required.length !== proof.plates.length ||
-      required.some((layer, i) => layer.id !== proof.plates[i].layerId)) {
-    return { ok: false, reason: 'The proof does not cover the plate stack' };
+  if (options.layerId) {
+    // A rush ticket covers exactly one selected plate. The proof was assembled
+    // from that plate alone, so only its identity and its own trim are checked;
+    // plates still tracing in the whole-proof run are deliberately absent.
+    const layer = desk.document.layers.find(item => item.id === options.layerId);
+    if (!layer) {
+      return { ok: false, reason: 'The rushed plate is no longer part of the drawing' };
+    }
+    if (proof.plates.length !== 1 || proof.plates[0].layerId !== layer.id) {
+      return { ok: false, reason: 'The rush result does not belong to the selected plate' };
+    }
+  } else {
+    const required = desk.document.layers.filter(layer => layer.visible);
+    if (required.length !== proof.plates.length ||
+        required.some((layer, i) => layer.id !== proof.plates[i].layerId)) {
+      return { ok: false, reason: 'The proof does not cover the plate stack' };
+    }
   }
   if (proof.trim.length) {
     const first = proof.trim[0];
